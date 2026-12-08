@@ -1,5 +1,5 @@
 <div align="center">
-![ui]("public/res/System Texture/TitleCover.png")
+![ui]("public/res/System_Texture/TitleCover.png")
 </div>
 
 <div>
@@ -39,8 +39,9 @@
 #### Plugin:
 
 ## Dependence (Source code only)
-Node: <a href="https://nodejs.org/es"></a>
-Youtube Chat: <a href="https://github.com/LinaTsukusu/youtube-chat"> </a>
+**Node:** <a href="https://nodejs.org/es"></a>
+
+**Youtube Chat:** <a href="https://github.com/LinaTsukusu/youtube-chat"> </a>
 
 ## 📜 License
  MIT License.
