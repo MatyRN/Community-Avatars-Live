@@ -30,10 +30,10 @@
 
 ### 🚀 Usage
 #### Executable Version:
-**1 -** Run **Community Avatars.exe**.
-**2 -** Go to the User Panel, enter the code from your live stream URL, and click "Connect."
-**3 -** Take the "View Avatar" URL (for example, "http://localhost:2000/index.html") and paste it into a browser source within OBS or your preferred streaming software.
-**4 -** Once connected, users can join by typing `/join` in the chat.
+**1** - Run **Community Avatars.exe**.
+**2** - Go to the User Panel, enter the code from your live stream URL, and click "Connect."
+**3** - Take the "View Avatar" URL (for example, "http://localhost:2000/index.html") and paste it into a browser source within OBS or your preferred streaming software.
+**4** - Once connected, users can join by typing `/join` in the chat.
 **Extras:** You can customize settings using the panels located at the bottom and sides.
 
 #### Plugin:
