@@ -39,9 +39,9 @@
 #### Plugin:
 
 ## Dependence (Source code only)
-**Node:** <a href="https://nodejs.org/es"></a>
+**Node:** https://nodejs.org/es"
 
-**Youtube Chat:** <a href="https://github.com/LinaTsukusu/youtube-chat"> </a>
+**Youtube Chat:** "https://github.com/LinaTsukusu/youtube-chat"
 
 ## 📜 License
  MIT License.
