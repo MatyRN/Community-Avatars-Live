@@ -6,7 +6,7 @@
 
 <div>
 <p align="center">
-  <a href=""> 
+  <a href="https://github.com/MatyRN/Community-Avatars-Live/releases/download/Release/Community.Avatars.1.0.No.Pluggin.zip"> 
     <img src="https://img.shields.io/badge/⬇️-Download-red?style=for-the-badge" alt="Download" width="250px" />
   </a>
 </p>
