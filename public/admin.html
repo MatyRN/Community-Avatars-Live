@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Control Panel - Community Avatars Live</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+            font-size: 11px;
+            line-height: 1.6;
+            background: #181818;
+            background-image: url("res/Background.png");
+            background-repeat: repeat;
+            color: white;
+            text-align: center;
+            padding: 24px;
+        }
+        h1 {
+            font-size: 18px;
+            margin-bottom: 24px;
+            letter-spacing: 1px;
+        }
+        h3 {
+            font-size: 12px;
+            margin-top: 0;
+            margin-bottom: 14px;
+        }
+        label {
+            display: block;
+            font-size: 10px;
+            margin-top: 8px;
+        }
+        .container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: flex-start;
+        }
+        .card {
+            background: #262626;
+            padding: 20px;
+            border: 3px solid #444;
+            width: 370px;
+            box-shadow: 0 6px 0 #111;
+            text-align: center;
+        }
+        input, select, textarea {
+            padding: 8px;
+            width: 100%;
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+            font-size: 10px;
+            border: 2px solid #555;
+            background: #111;
+            color: white;
+            margin-top: 5px;
+            margin-bottom: 12px;
+            box-sizing: border-box;
+        }
+        textarea {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            min-height: 105px;
+            resize: vertical;
+        }
+        button {
+            padding: 10px;
+            width: 100%;
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+            font-size: 10px;
+            background: #e50914;
+            color: white;
+            border: 2px solid #ff4d56;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #f40612;
+        }
+        #status {
+            margin-top: 14px;
+            font-size: 10px;
+            color: #4CAF50;
+            text-align: center;
+        }
+        .user-row {
+            border-bottom: 2px solid #3c3c3c;
+            padding-bottom: 12px;
+            margin-bottom: 12px;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .grid-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+        }
+        details.advanced-drawer {
+            max-width: 760px;
+            margin: 24px auto 0 auto;
+            background: #262626;
+            box-shadow: 0 6px 0 #111;
+            text-align: left;
+            overflow: hidden;
+            border: 3px solid #444;
+        }
+        details.advanced-drawer summary {
+            padding: 14px 18px;
+            font-size: 11px;
+            cursor: pointer;
+            background: #1f1f1f;
+            list-style: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+        }
+        details.advanced-drawer summary::-webkit-details-marker {
+            display: none;
+        }
+        details.advanced-drawer summary::after {
+            content: "▼";
+            font-size: 10px;
+            color: #aaa;
+        }
+        details.advanced-drawer[open] summary::after {
+            content: "▲";
+        }
+        .drawer-content {
+            padding: 20px;
+            border-top: 2px solid #3c3c3c;
+        }
+        .section-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: #ccc;
+            margin: 14px 0 8px 0;
+            border-bottom: 2px solid #3a3a3a;
+            padding-bottom: 4px;
+        }
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0 14px 0;
+            cursor: pointer;
+        }
+        .checkbox-row input {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <center><img src="res/System Texture/Avatar Panel Title.png" width="50%" height="50%"></center>
+
+    <div class="container">
+        <div class="card">
+            <h2>YouTube Connection</h2>
+            <p style="font-size: 10px;">Video ID (ej: "Gg4d6BqOpdw" ):</p>
+            <input type="text" id="streamIdInput" placeholder="Enter Live ID">
+            <button id="connectBtn">Connect Chat</button>
+            <div id="status"></div>
+            <br>
+            <button onclick="window.location.href='index.html'" style="background: #333; border-color: #666;">View Overlay</button>
+        </div>
+
+        <div class="card">
+            <h2>Avatar Customization</h2>
+            <div id="avatarsList">
+                <p style="color: #aaa; text-align: center; font-size: 10px;">There is no avatar for now...</p>
+            </div>
+            <button onclick="loadAvatarsAdmin()" style="background: #444; border-color: #777; margin-top: 10px;">Refresh List</button>
+        </div>
+    </div>
+
+    <details class="advanced-drawer">
+        <summary>Advanced and Custom</summary>
+        <div class="drawer-content">
+            <div class="section-title">Stream Rules</div>
+            <label class="checkbox-row">
+                <input type="checkbox" id="cfgSuperChatOnly">
+                <span>Join via Super Chat only (!join)</span>
+            </label>
+
+            <div class="section-title">Jail Position (64x64)</div>
+            <div class="grid-3">
+                <div>
+                    <label>Posición X:</label>
+                    <input type="number" id="cfgJailX" value="40">
+                </div>
+                <div>
+                    <label>Posición Y:</label>
+                    <input type="number" id="cfgJailY" value="40">
+                </div>
+                <div>
+                    <label>Scale Jail:</label>
+                    <input type="number" id="cfgJailScale" value="2" min="1" max="6">
+                </div>
+            </div>
+
+            <div class="section-title">Custom Resources (Expandable)</div>
+            <div class="grid-3">
+                <div>
+                    <label>Sprite Avatar:</label>
+                    <input type="text" id="cfgAvatarSheet" value="res/AvatarsEvo.png">
+                </div>
+                <div>
+                    <label>Sprite Cosmetics:</label>
+                    <input type="text" id="cfgCosmeticsSheet" value="res/Cosmetics.png">
+                </div>
+                <div>
+                    <label>Sprite Jail:</label>
+                    <input type="text" id="cfgJailSprite" value="res/Jail.png">
+                </div>
+            </div>
+            <div class="grid-2">
+                <div>
+                    <label>Number of Hats (Row 0):</label>
+                    <input type="number" id="cfgHatCount" value="8" min="1" max="50">
+                </div>
+                <div>
+                    <label>Quantity of Plus (Row 1):</label>
+                    <input type="number" id="cfgOtherCount" value="8" min="1" max="50">
+                </div>
+            </div>
+
+            <div class="section-title">Custom Animations (JSON in config.cfg)</div>
+            <textarea id="cfgCustomAnimations"></textarea>
+
+            <div class="section-title">Extra Commands / Donation (JSON in config.cfg)</div>
+            <textarea id="cfgCustomCommands"></textarea>
+
+            <button onclick="saveGlobalConfig()" style="background: #2e7d32; border-color: #4caf50;">Save to config.cfg</button>
+        </div>
+    </details>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let currentGlobalConfig = null;
+
+        document.getElementById('connectBtn').addEventListener('click', () => {
+            const streamId = document.getElementById('streamIdInput').value.trim();
+            if (streamId) {
+                socket.emit('setStreamId', streamId);
+            } else {
+                alert('Please Introducing a valid ID.');
+            }
+        });
+
+        socket.on('status', (data) => {
+            document.getElementById('status').innerText = data.message;
+        });
+        
+        // Use Advance Configs
+        function populateAdvancedForm(cfg) {
+            if (!cfg) return;
+            currentGlobalConfig = cfg;
+            document.getElementById('cfgSuperChatOnly').checked = Boolean(cfg.superChatOnly);
+            document.getElementById('cfgJailX').value = cfg.jail?.x ?? 40;
+            document.getElementById('cfgJailY').value = cfg.jail?.y ?? 40;
+            document.getElementById('cfgJailScale').value = cfg.jail?.scale ?? 2;
+
+            document.getElementById('cfgAvatarSheet').value = cfg.customResources?.avatarSheet || 'res/AvatarsEvo.png';
+            document.getElementById('cfgCosmeticsSheet').value = cfg.customResources?.cosmeticsSheet || 'res/Cosmetics.png';
+            document.getElementById('cfgJailSprite').value = cfg.customResources?.jailSprite || 'res/Jail.png';
+            document.getElementById('cfgHatCount').value = cfg.customResources?.hatCount ?? 8;
+            document.getElementById('cfgOtherCount').value = cfg.customResources?.otherCount ?? 8;
+
+            document.getElementById('cfgCustomAnimations').value = JSON.stringify(cfg.customAnimations || {}, null, 2);
+            document.getElementById('cfgCustomCommands').value = JSON.stringify(cfg.customCommands || {}, null, 2);
+        }
+
+        function buildOptionsHtml(count, selectedVal, prefix) {
+            let html = `<option value="-1" ${selectedVal == -1 ? 'selected' : ''}>Ninguno</option>`;
+            for (let i = 0; i < count; i++) {
+                html += `<option value="${i}" ${selectedVal == i ? 'selected' : ''}>${prefix} ${i + 1}</option>`;
+            }
+            return html;
+        }
+
+        // Load All Avatars
+        async function loadAvatarsAdmin() {
+            try {
+                const res = await fetch('/api/avatars');
+                const data = await res.json();
+                populateAdvancedForm(data.globalConfig);
+
+                const hatCount = data.globalConfig?.customResources?.hatCount ?? 8;
+                const otherCount = data.globalConfig?.customResources?.otherCount ?? 8;
+                const container = document.getElementById('avatarsList');
+
+                if (data.active.length === 0) {
+                    container.innerHTML = '<p style="color: #aaa; text-align: center; font-size: 10px;">Noting Avatar for now...</p>';
+                    return;
+                }
+
+                container.innerHTML = '';
+                data.active.forEach(avatar => {
+                    const userConfig = data.config[avatar.id] || { hat: -1, other: -1, banned: 0 };
+
+                    const div = document.createElement('div');
+                    div.className = 'user-row';
+                    div.innerHTML = `
+                        <strong>${avatar.name}</strong>
+                        <label>Hats (Fila 0):</label>
+                        <select id="hat-${avatar.id}">
+                            ${buildOptionsHtml(hatCount, userConfig.hat, 'Sombrero')}
+                        </select>
+
+                        <label>Plus (Fila 1):</label>
+                        <select id="other-${avatar.id}">
+                            ${buildOptionsHtml(otherCount, userConfig.other, 'Accesorio')}
+                        </select>
+
+                        <label>Banned (0 = Libre, 1 = Celda):</label>
+                        <select id="banned-${avatar.id}">
+                            <option value="0" ${userConfig.banned == 0 ? 'selected' : ''}>0 - Libre</option>
+                            <option value="1" ${userConfig.banned == 1 ? 'selected' : ''}>1 - En Celda</option>
+                        </select>
+
+                        <button onclick="saveUserCosmetics('${avatar.id}')">Save</button>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (err) {
+                console.error("Error to load Admin Avatars", err);
+            }
+        }
+
+        // Save all User Cosmetics
+        async function saveUserCosmetics(username) {
+            const hat = document.getElementById(`hat-${username}`).value;
+            const other = document.getElementById(`other-${username}`).value;
+            const banned = document.getElementById(`banned-${username}`).value;
+
+            const res = await fetch('/api/update-user', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, hat, other, banned })
+            });
+            const data = await res.json();
+            alert(data.message);
+        }
+
+        // Save Global Configs
+        async function saveGlobalConfig() {
+            let parsedAnims = {};
+            let parsedCmds = {};
+            try {
+                parsedAnims = JSON.parse(document.getElementById('cfgCustomAnimations').value || '{}');
+                parsedCmds = JSON.parse(document.getElementById('cfgCustomCommands').value || '{}');
+            } catch (e) {
+                alert('JSON format error in Animations or Commands: ' + e.message);
+                return;
+            }
+
+            const payload = {
+                superChatOnly: document.getElementById('cfgSuperChatOnly').checked,
+                jail: {
+                    x: parseInt(document.getElementById('cfgJailX').value, 10) || 40,
+                    y: parseInt(document.getElementById('cfgJailY').value, 10) || 40,
+                    scale: parseInt(document.getElementById('cfgJailScale').value, 10) || 2
+                },
+                customResources: {
+                    avatarSheet: document.getElementById('cfgAvatarSheet').value.trim() || 'res/AvatarsEvo.png',
+                    cosmeticsSheet: document.getElementById('cfgCosmeticsSheet').value.trim() || 'res/Cosmetics.png',
+                    jailSprite: document.getElementById('cfgJailSprite').value.trim() || 'res/Jail.png',
+                    hatCount: parseInt(document.getElementById('cfgHatCount').value, 10) || 8,
+                    otherCount: parseInt(document.getElementById('cfgOtherCount').value, 10) || 8
+                },
+                customAnimations: parsedAnims,
+                customCommands: parsedCmds
+            };
+
+            const res = await fetch('/api/update-global-config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            alert(data.message);
+            loadAvatarsAdmin();
+        }
+    
+        // Load Avatars
+        loadAvatarsAdmin();
+
+        socket.on('avatarJoined', () => {
+            loadAvatarsAdmin();
+        });
+    </script>
+</body>
+</html>

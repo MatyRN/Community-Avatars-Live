@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Community Avatars Live</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: transparent;
+            font-family: 'Press Start 2P', 'Courier New', monospace;
+        }
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="stage"></canvas>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const canvas = document.getElementById('stage');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const socket = io();
+        const avatars = {};
+
+        const spriteSheet = new Image();
+        spriteSheet.src = 'res/AvatarsEvo.png';
+
+        const cosmeticsSheet = new Image();
+        cosmeticsSheet.src = 'res/Cosmetics.png';
+
+        const jailSprite = new Image();
+        jailSprite.src = 'res/Jail.png';
+
+        const SPRITE_SIZE = 16;
+        const SCALE = 4;
+        const DRAW_SIZE = SPRITE_SIZE * SCALE;
+        const FLOOR_Y = canvas.height - 150;
+        const JAIL_RAW_SIZE = 64;
+
+        let JAIL_CONFIG = { x: 40, y: 40, scale: 2 };
+
+        const BASE_ANIMATIONS = {
+            idle: { row: 0, frames: 5, fps: 6 },
+            walk: { row: 1, frames: 8, fps: 10 },
+            jump: { row: 2, frames: 2, fps: 5 }
+        };
+
+        const BASE_HAT_OFFSETS = {
+            idle: [{ y: -1 }, { y: 0 }, { y: 1 }, { y: 0 }, { y: -1 }],
+            walk: [{ y: -1 }, { y: 0 }, { y: -1 }, { y: -1 }, { y: 0 }, { y: -1 }, { y: -1 }, { y: -1 }],
+            jump: [{ y: -1 }, { y: -1 }]
+        };
+
+        const BASE_OTHER_OFFSETS = {
+            idle: [{ y: 0 }, { y: 1 }, { y: 2 }, { y: 1 }, { y: 0 }],
+            walk: [{ y: 0 }, { y: 1 }, { y: 0 }, { y: 0 }, { y: 1 }, { y: 0 }, { y: 0 }, { y: 0 }],
+            jump: [{ y: 0 }, { y: 0 }]
+        };
+
+        let ANIMATIONS = { ...BASE_ANIMATIONS };
+        let HAT_OFFSETS = { ...BASE_HAT_OFFSETS };
+        let OTHER_OFFSETS = { ...BASE_OTHER_OFFSETS };
+        let CONDITIONAL_STATES = [];
+
+        function normalizeOffsets(arr, fallbackArr) {
+            if (Array.isArray(arr) && arr.length > 0) {
+                return arr.map(v => ({ y: Number(v) || 0 }));
+            }
+            return fallbackArr || [{ y: 0 }];
+        }
+
+        function applyGlobalConfig(cfg) {
+            if (!cfg) return;
+
+            if (cfg.jail) {
+                JAIL_CONFIG = {
+                    x: Number(cfg.jail.x) || 40,
+                    y: Number(cfg.jail.y) || 40,
+                    scale: Number(cfg.jail.scale) || 2
+                };
+            }
+
+            if (cfg.customResources) {
+                if (cfg.customResources.avatarSheet && !spriteSheet.src.endsWith(cfg.customResources.avatarSheet)) {
+                    spriteSheet.src = cfg.customResources.avatarSheet;
+                }
+                if (cfg.customResources.cosmeticsSheet && !cosmeticsSheet.src.endsWith(cfg.customResources.cosmeticsSheet)) {
+                    cosmeticsSheet.src = cfg.customResources.cosmeticsSheet;
+                }
+                if (cfg.customResources.jailSprite && !jailSprite.src.endsWith(cfg.customResources.jailSprite)) {
+                    jailSprite.src = cfg.customResources.jailSprite;
+                }
+            }
+
+            ANIMATIONS = { ...BASE_ANIMATIONS };
+            HAT_OFFSETS = { ...BASE_HAT_OFFSETS };
+            OTHER_OFFSETS = { ...BASE_OTHER_OFFSETS };
+            CONDITIONAL_STATES = [];
+
+            if (cfg.customAnimations) {
+                for (const [name, animCfg] of Object.entries(cfg.customAnimations)) {
+                    ANIMATIONS[name] = {
+                        row: Number(animCfg.row) || 0,
+                        frames: Number(animCfg.frames) || 5,
+                        fps: Number(animCfg.fps) || 6
+                    };
+
+                    const hatSource = animCfg.hatOffsetsY !== undefined ? animCfg.hatOffsetsY : animCfg.offsetsY;
+                    HAT_OFFSETS[name] = normalizeOffsets(hatSource, [{ y: 0 }]);
+                    OTHER_OFFSETS[name] = normalizeOffsets(animCfg.otherOffsetsY, [{ y: 0 }]);
+
+                    if (Number(animCfg.randomChance) > 0) {
+                        CONDITIONAL_STATES.push({
+                            name,
+                            chance: Number(animCfg.randomChance)
+                        });
+                    }
+                }
+            }
+
+            Object.values(avatars).forEach(av => {
+                if (av.banned === 1) {
+                    const bounds = getJailBounds();
+                    av.x = Math.min(Math.max(av.x, bounds.minX), bounds.maxX);
+                    av.y = bounds.floorY;
+                    changeAvatarState(av, 'idle');
+                }
+            });
+        }
+        // Get data Jail size
+        function getJailSize() {
+            return JAIL_RAW_SIZE * (JAIL_CONFIG.scale || 2);
+        }
+
+        // Get Data Limit Jail
+        function getJailBounds() {
+            const jailSize = getJailSize();
+            const padX = 12;
+            const minX = JAIL_CONFIG.x + padX;
+            const maxX = Math.max(minX, JAIL_CONFIG.x + jailSize - DRAW_SIZE - padX);
+            const floorY = JAIL_CONFIG.y + jailSize - DRAW_SIZE - 8;
+            return { minX, maxX, floorY };
+        }
+
+        // Avatar Ban position
+        function placeAvatarForBanState(avatar, prevBanned) {
+            if (avatar.banned === 1) {
+                const bounds = getJailBounds();
+                avatar.x = bounds.minX + Math.random() * Math.max(1, bounds.maxX - bounds.minX);
+                avatar.y = bounds.floorY;
+                avatar.vy = 0;
+                avatar.vx = 0;
+                avatar.isJumping = false;
+                changeAvatarState(avatar, 'idle');
+            } else if (prevBanned === 1 && avatar.banned === 0) {
+                avatar.x = Math.random() * (canvas.width - 220) + 110;
+                avatar.y = FLOOR_Y;
+                avatar.vy = 0;
+                avatar.vx = 0;
+                avatar.isJumping = false;
+                changeAvatarState(avatar, 'idle');
+            }
+        }
+
+    // Create Avatar
+        function createAvatarData(a) {
+            const bannedVal = a.banned === 1 ? 1 : 0;
+            const obj = {
+                id: a.id,
+                name: a.name,
+                x: a.x !== undefined ? a.x : Math.random() * (canvas.width - 200) + 100,
+                y: FLOOR_Y,
+                vy: 0,
+                vx: 0,
+                isJumping: false,
+                state: 'idle',
+                banned: bannedVal,
+                animTimer: 0,
+                currentFrame: 0,
+                actionTimer: Math.random() * 120 + 60,
+                direction: 1,
+                cosmetics: a.cosmetics || { hat: -1, other: -1 }
+            };
+            if (obj.banned === 1) {
+                placeAvatarForBanState(obj, 0);
+            }
+            return obj;
+        }
+    // Change Avatar State
+        function changeAvatarState(avatar, newState) {
+            if (avatar.banned === 1 && newState !== 'idle') {
+                newState = 'idle';
+            }
+            if (avatar.state !== newState && ANIMATIONS[newState]) {
+                avatar.state = newState;
+                avatar.currentFrame = 0;
+                avatar.animTimer = 0;
+            }
+        }
+
+        socket.on('initGlobalConfig', applyGlobalConfig);
+        socket.on('globalConfigUpdated', applyGlobalConfig);
+        socket.on('initAvatars', (avatarList) => {
+            avatarList.forEach(a => {
+                avatars[a.id] = createAvatarData(a);
+            });
+        });
+        socket.on('avatarJoined', (data) => {
+            avatars[data.id] = createAvatarData(data);
+        });
+        socket.on('avatarAction', ({ id, action }) => {
+            const avatar = avatars[id];
+            if (!avatar || avatar.banned === 1) return;
+
+            if (action === 'jump' && !avatar.isJumping) {
+                avatar.vy = -13;
+                avatar.isJumping = true;
+                changeAvatarState(avatar, 'jump');
+            } else if (ANIMATIONS[action] && !avatar.isJumping) {
+                avatar.vx = 0;
+                avatar.actionTimer = 180;
+                changeAvatarState(avatar, action);
+            }
+        });
+        socket.on('updateUserState', ({ id, cosmetics, banned }) => {
+            const avatar = avatars[id];
+            if (!avatar) return;
+            const prevBanned = avatar.banned;
+            if (cosmetics) avatar.cosmetics = cosmetics;
+            if (banned !== undefined) {
+                avatar.banned = banned === 1 ? 1 : 0;
+                placeAvatarForBanState(avatar, prevBanned);
+            }
+        });
+
+    // Draw Jail in Background
+        function drawJailBackground() {
+            const jailSize = getJailSize();
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            if (jailSprite.complete && jailSprite.naturalWidth > 0) {
+                ctx.drawImage(jailSprite, JAIL_CONFIG.x, JAIL_CONFIG.y, jailSize, jailSize);
+            } else {
+                ctx.fillStyle = 'rgba(25, 25, 25, 0.75)';
+                ctx.fillRect(JAIL_CONFIG.x, JAIL_CONFIG.y, jailSize, jailSize);
+                ctx.strokeStyle = '#999';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(JAIL_CONFIG.x, JAIL_CONFIG.y, jailSize, jailSize);
+            }
+            ctx.restore();
+        }
+
+    // Draw Jail in Overlay
+        function drawJailBarsOverlay() {
+            const jailSize = getJailSize();
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.strokeStyle = '#d0d0d0';
+            ctx.lineWidth = 4;
+            const bars = 5;
+            const step = jailSize / (bars + 1);
+            for (let i = 1; i <= bars; i++) {
+                const bx = JAIL_CONFIG.x + step * i;
+                ctx.beginPath();
+                ctx.moveTo(bx, JAIL_CONFIG.y);
+                ctx.lineTo(bx, JAIL_CONFIG.y + jailSize);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+    // Draw a Avatar
+        function drawSingleAvatar(a) {
+            const anim = ANIMATIONS[a.state] || ANIMATIONS.idle;
+            a.animTimer++;
+            if (a.animTimer >= (60 / anim.fps)) {
+                a.animTimer = 0;
+                a.currentFrame = (a.currentFrame + 1) % anim.frames;
+            }
+
+            const hatList = HAT_OFFSETS[a.state] || [{ y: 0 }];
+            const otherList = OTHER_OFFSETS[a.state] || [{ y: 0 }];
+            const hatOffsetY = hatList[a.currentFrame] ? hatList[a.currentFrame].y * SCALE : 0;
+            const otherOffsetY = otherList[a.currentFrame] ? otherList[a.currentFrame].y * SCALE : 0;
+
+            ctx.imageSmoothingEnabled = false;
+            ctx.save();
+
+            if (a.direction === 1) {
+                ctx.scale(-1, 1);
+                ctx.drawImage(
+                    spriteSheet,
+                    a.currentFrame * SPRITE_SIZE, anim.row * SPRITE_SIZE,
+                    SPRITE_SIZE, SPRITE_SIZE,
+                    -a.x - DRAW_SIZE, a.y,
+                    DRAW_SIZE, DRAW_SIZE
+                );
+                if (a.cosmetics && a.cosmetics.hat >= 0) {
+                    ctx.drawImage(
+                        cosmeticsSheet,
+                        a.cosmetics.hat * SPRITE_SIZE, 0,
+                        SPRITE_SIZE, SPRITE_SIZE,
+                        -a.x - DRAW_SIZE, a.y + hatOffsetY,
+                        DRAW_SIZE, DRAW_SIZE
+                    );
+                }
+                if (a.cosmetics && a.cosmetics.other >= 0) {
+                    ctx.drawImage(
+                        cosmeticsSheet,
+                        a.cosmetics.other * SPRITE_SIZE, SPRITE_SIZE,
+                        SPRITE_SIZE, SPRITE_SIZE,
+                        -a.x - DRAW_SIZE, a.y + otherOffsetY,
+                        DRAW_SIZE, DRAW_SIZE
+                    );
+                }
+            } else {
+                ctx.drawImage(
+                    spriteSheet,
+                    a.currentFrame * SPRITE_SIZE, anim.row * SPRITE_SIZE,
+                    SPRITE_SIZE, SPRITE_SIZE,
+                    a.x, a.y,
+                    DRAW_SIZE, DRAW_SIZE
+                );
+                if (a.cosmetics && a.cosmetics.hat >= 0) {
+                    ctx.drawImage(
+                        cosmeticsSheet,
+                        a.cosmetics.hat * SPRITE_SIZE, 0,
+                        SPRITE_SIZE, SPRITE_SIZE,
+                        a.x, a.y + hatOffsetY,
+                        DRAW_SIZE, DRAW_SIZE
+                    );
+                }
+                if (a.cosmetics && a.cosmetics.other >= 0) {
+                    ctx.drawImage(
+                        cosmeticsSheet,
+                        a.cosmetics.other * SPRITE_SIZE, SPRITE_SIZE,
+                        SPRITE_SIZE, SPRITE_SIZE,
+                        a.x, a.y + otherOffsetY,
+                        DRAW_SIZE, DRAW_SIZE
+                    );
+                }
+            }
+            ctx.restore();
+
+            ctx.fillStyle = a.banned === 1 ? '#ff6b6b' : 'white';
+            ctx.font = '10px "Press Start 2P", "Courier New", monospace';
+            ctx.textAlign = 'center';
+            ctx.shadowColor = 'black';
+            ctx.shadowBlur = 0;
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'black';
+            const labelX = a.x + (DRAW_SIZE / 2);
+            const labelY = a.y - 10;
+            ctx.strokeText(a.name, labelX, labelY);
+            ctx.fillText(a.name, labelX, labelY);
+        }
+    
+    // Charge State Avatar
+        function pickNextFreeState() {
+            const r = Math.random();
+            let acc = 0;
+            for (const c of CONDITIONAL_STATES) {
+                acc += c.chance;
+                if (r < acc) return c.name;
+            }
+            if (r < acc + 0.30) return 'idle';
+            return 'walk';
+        }
+    // Update Avatars
+        function update() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const hasBanned = Object.values(avatars).some(av => av.banned === 1);
+            if (hasBanned) {
+                drawJailBackground();
+            }
+
+            const bannedList = [];
+            const normalList = [];
+
+            for (let id in avatars) {
+                const a = avatars[id];
+                const isBanned = a.banned === 1;
+
+                if (isBanned) {
+                    const bounds = getJailBounds();
+                    a.y = bounds.floorY;
+                    a.isJumping = false;
+                    a.vy = 0;
+                    changeAvatarState(a, 'idle');
+                    a.vx = 0;
+                    a.x = Math.min(Math.max(a.x, bounds.minX), bounds.maxX);
+                    bannedList.push(a);
+                } else {
+                    if (!a.isJumping) {
+                        a.actionTimer--;
+                        if (a.actionTimer <= 0) {
+                            a.actionTimer = Math.random() * 180 + 120;
+                            const nextState = pickNextFreeState();
+                            if (nextState === 'walk') {
+                                changeAvatarState(a, 'walk');
+                                a.direction = Math.random() < 0.5 ? 1 : -1;
+                                a.vx = a.direction * 1.5;
+                            } else {
+                                changeAvatarState(a, nextState);
+                                a.vx = 0;
+                            }
+                        }
+
+                        a.x += a.vx;
+
+                        if (a.x < 50) {
+                            a.x = 50;
+                            a.direction = 1;
+                            a.vx = 1.5;
+                        }
+                        if (a.x > canvas.width - 100) {
+                            a.x = canvas.width - 100;
+                            a.direction = -1;
+                            a.vx = -1.5;
+                        }
+                    } else {
+                        a.y += a.vy;
+                        a.vy += 0.6;
+                        a.x += a.vx;
+
+                        if (a.y >= FLOOR_Y) {
+                            a.y = FLOOR_Y;
+                            a.isJumping = false;
+                            changeAvatarState(a, 'idle');
+                            a.vx = 0;
+                        }
+                    }
+                    normalList.push(a);
+                }
+            }
+
+            bannedList.forEach(drawSingleAvatar);
+            if (hasBanned) {
+                drawJailBarsOverlay();
+            }
+            normalList.forEach(drawSingleAvatar);
+
+            requestAnimationFrame(update);
+        }
+
+        let loadedImages = 0;
+        function checkReady() {
+            loadedImages++;
+            if (loadedImages >= 2) {
+                update();
+            }
+        }
+
+        spriteSheet.onload = checkReady;
+        cosmeticsSheet.onload = checkReady;
+        jailSprite.onload = () => {};
+        jailSprite.onerror = () => {};
+    </script>
+</body>
+</html>
