@@ -1,5 +1,5 @@
 <div align="center">
-![ui]("public/res/System_Texture/TitleCover.png")
+![ui](/public/res/System Texture/TitleCover.png)
 </div>
 
 <div>
