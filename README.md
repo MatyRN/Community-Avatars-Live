@@ -38,7 +38,8 @@
 - 4️⃣ Once connected, users can join by typing `/join` in the chat.
 - **Extras:** You can customize settings using the panels located at the bottom and sides.
 
-#### Plugin:
+#### Plugin-OBS:
+Comming Soon... Maybe.
 
 ## Dependence (Source code only)
 **Node:** https://nodejs.org/es"
